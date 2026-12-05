@@ -1,0 +1,46 @@
+{
+  "name": "deepcheck",
+  "version": "1.0.0",
+  "description": "Aplicação local que usa um agente de IA para investigar a segurança de aplicações web (TCC).",
+  "private": true,
+  "license": "MIT",
+  "author": "DexKs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dexks/deepcheck.git"
+  },
+  "homepage": "https://github.com/Dexks/deepcheck#readme",
+  "bugs": {
+    "url": "https://github.com/Dexks/deepcheck/issues"
+  },
+  "keywords": [
+    "seguranca",
+    "pentest",
+    "llm",
+    "agente",
+    "owasp",
+    "tcc"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @deepcheck/server --filter @deepcheck/web dev",
+    "build": "pnpm --filter @deepcheck/server build && pnpm --filter @deepcheck/web build",
+    "start": "pnpm --filter @deepcheck/server start",
+    "setup": "node scripts/setup.mjs",
+    "migrate": "pnpm --filter @deepcheck/server migrate",
+    "lab": "pnpm --filter @deepcheck/lab start",
+    "test": "pnpm --filter @deepcheck/server test",
+    "test:browser": "node scripts/test-browser.mjs",
+    "test:runtime": "node scripts/test-runtime.mjs",
+    "test:ui": "node apps/web/smoke.mjs",
+    "test:ui:chatgpt": "node apps/web/smoke-chatgpt.mjs",
+    "format": "prettier --write apps/*/src apps/*/*.json apps/web/smoke.mjs tests scripts",
+    "sandbox:build": "docker build -t deepcheck-sandbox docker/sandbox"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}

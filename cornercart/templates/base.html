@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CornerCart{% endblock %} · CornerCart</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+  <script defer src="{{ url_for('static', filename='js/legacy-widget.js') }}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">C</span> cornercart</a>
+      <form class="top-search" action="{{ url_for('search') }}" method="get">
+        <label class="sr-only" for="site-search">Search products</label>
+        <input id="site-search" name="q" placeholder="Search electronics" value="{{ request.args.get('q', '') }}">
+        <button aria-label="Search">⌕</button>
+      </form>
+      <nav class="account-nav">
+        {% if current_user %}
+          <a href="{{ url_for('profile') }}">{{ current_user.full_name }}</a>
+          <a href="{{ url_for('order_history') }}">Orders</a>
+          <a href="{{ url_for('cart') }}">Cart</a>
+          {% if current_user.role == 'admin' %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
+          <a class="nav-muted" href="{{ url_for('logout') }}">Sign out</a>
+        {% else %}
+          <a href="{{ url_for('login') }}">Sign in</a>
+          <a class="nav-button" href="{{ url_for('register') }}">Create account</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main class="page-shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <div><a class="brand footer-brand" href="{{ url_for('index') }}"><span class="brand-mark">C</span> cornercart</a><span>Everyday tech, thoughtfully chosen.</span></div>
+    <small>Fictional local training store · Payments and email are simulated</small>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Order placed{% endblock %}{% block content %}
+<div class="confirmation"><div class="confirmation-mark">✓</div><p class="eyebrow">THANKS FOR SHOPPING SMALL</p><h1>Your order is in.</h1><p>Order <strong>#{{ order_id }}</strong> · <span class="status-pill">{{ status }}</span></p><div class="content-card confirmation-card"><div class="summary-line"><span>Order total</span><strong>${{ '%.2f'|format(total) }}</strong></div><p>{{ payment_message }}</p></div><a class="button" href="{{ url_for('order_history') }}">View your orders <span>→</span></a></div>
+{% endblock %}

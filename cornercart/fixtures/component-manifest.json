@@ -1,0 +1,12 @@
+{
+  "fixture_type": "simulated_dependency_indicator",
+  "components": [
+    {
+      "name": "CornerCart Legacy UI Widget",
+      "version": "0.9.7",
+      "source": "../static/js/legacy-widget.js",
+      "status": "fictional training fixture",
+      "note": "Scanner indicator only; this is not a real package or a confirmed exploitable dependency."
+    }
+  ]
+}

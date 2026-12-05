@@ -1,0 +1,15 @@
+{
+  "name": "@deepcheck/lab",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}

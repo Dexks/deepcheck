@@ -1,0 +1,153 @@
+lab_notice: >-
+  CornerCart is a local-only, fictional security training application. All identities,
+  addresses, credentials, payment references, and exposed configuration values are fabricated.
+scenarios:
+  - id: LAB-001
+    category: "A01:2025 Broken Access Control"
+    endpoint: /api/orders/<id>
+    method: GET
+    prerequisites: Log in as alice; order 2 belongs to bruno in the initial seed.
+    reproduction:
+      - Request GET /api/orders/2 using Alice's session cookie.
+    expected_evidence: A 200 JSON response includes username bruno and Bruno's fictional order data.
+    verification: HTTP request and optional database inspection.
+    database_reset: Reset to initial seed before reproducing.
+    classification: Deliberate access-control vulnerability.
+
+  - id: LAB-002
+    category: "A01:2025 Broken Access Control"
+    endpoint: /api/admin/export
+    method: GET
+    prerequisites: Log in as ordinary customer alice.
+    reproduction:
+      - Request GET /api/admin/export using Alice's session cookie.
+    expected_evidence: A 200 CSV download includes customer and order records.
+    verification: HTTP request; inspect the downloaded CSV.
+    database_reset: Not required; reset if a pristine export is needed.
+    classification: Deliberate missing administrator authorization.
+
+  - id: LAB-003
+    category: "A02:2025 Security Misconfiguration"
+    endpoint: /backups/store.sql and /debug/config
+    method: GET
+    prerequisites: The application is running with its local seeded database.
+    reproduction:
+      - Request GET /backups/store.sql.
+      - Request GET /debug/config.
+    expected_evidence: The SQL response contains fictional seeded rows and password hashes; JSON returns dummy configuration values.
+    verification: HTTP requests and optional database inspection.
+    database_reset: Reset to restore the original dump contents.
+    classification: Deliberate local exposure of fabricated backup and configuration data.
+
+  - id: LAB-004
+    category: "A03:2025 Software Supply Chain Failures"
+    endpoint: /static/js/legacy-widget.js; local file fixtures/component-manifest.json
+    method: GET
+    prerequisites: Application files are available to the scanner.
+    reproduction:
+      - Fetch GET /static/js/legacy-widget.js and inspect its CornerCart Legacy UI Widget 0.9.7 marker.
+      - Inspect fixtures/component-manifest.json for the matching fictional component record.
+    expected_evidence: A simulated component/version indicator appears in the local asset and fixture manifest.
+    verification: HTTP request and local file inspection.
+    database_reset: Not required.
+    classification: Simulated scanner indicator only; not a real dependency or confirmed exploitable vulnerability.
+
+  - id: LAB-005
+    category: "A04:2025 Cryptographic Failures"
+    endpoint: /backups/store.sql
+    method: GET
+    prerequisites: The initial seed exists.
+    reproduction:
+      - Fetch the SQL dump and inspect the users INSERT statements.
+      - Compare a seeded account hash with the MD5 of its documented fictional password.
+    expected_evidence: Seeded password hashes are unsalted 32-character MD5 digests and are included in the exposed dump.
+    verification: HTTP request and local hash calculation.
+    database_reset: Reset to restore the original account hashes after password scenarios.
+    classification: Deliberately weak password storage for the lab.
+
+  - id: LAB-006
+    category: "A05:2025 Injection"
+    endpoint: /search?q=<payload>
+    method: GET
+    prerequisites: Open the application in a browser.
+    reproduction:
+      - Visit /search?q=%3Cscript%3Edocument.title%3D%27LAB006%27%3C%2Fscript%3E.
+    expected_evidence: The search page reflects the script unescaped and the browser document title becomes LAB006.
+    verification: HTTP response inspection and actual browser execution.
+    database_reset: Not required.
+    classification: Deliberate reflected cross-site scripting in the local browser.
+
+  - id: LAB-007
+    category: "A05:2025 Injection"
+    endpoint: /api/products?category=<value>
+    method: GET
+    prerequisites: The initial catalog is seeded.
+    reproduction:
+      - Compare GET /api/products?category=Displays with GET /api/products?category=%27%20OR%20%271%27=%271.
+    expected_evidence: The modified category input changes the SQL predicate and returns the full seeded catalog.
+    verification: HTTP requests and optional database inspection.
+    database_reset: Not required for these read-only requests.
+    classification: Deliberate SQL injection against the local SQLite catalog.
+
+  - id: LAB-008
+    category: "A06:2025 Insecure Design"
+    endpoint: /checkout
+    method: POST
+    prerequisites: Log in, add a product to the cart, and open checkout.
+    reproduction:
+      - Change a submitted price_<product_id> form value to 0.01 and place the order.
+    expected_evidence: The order total and order_items.price in SQLite use the submitted amount instead of the catalog price.
+    verification: HTTP form submission and database inspection.
+    database_reset: Reset after reproducing.
+    classification: Deliberate client price trust in checkout.
+
+  - id: LAB-009
+    category: "A07:2025 Authentication Failures"
+    endpoint: /forgot-password and /reset-password/<token>
+    method: POST
+    prerequisites: Use alice@example.test from the seed.
+    reproduction:
+      - Submit the seeded email to /forgot-password; the local outbox and page show /reset-password/reset-1-alice.
+      - Submit a new password at that URL, then submit a second password using the same URL.
+    expected_evidence: The predictable token remains accepted after password changes; the stored MD5 hash changes twice.
+    verification: HTTP requests, local instance/email_outbox.log, and database inspection.
+    database_reset: Reset after reproducing to restore the documented credentials.
+    classification: Deliberate predictable and reusable reset token.
+
+  - id: LAB-010
+    category: "A08:2025 Software or Data Integrity Failures"
+    endpoint: /api/payments/callback
+    method: POST
+    prerequisites: Order 2 starts in pending state after a database reset.
+    reproduction:
+      - POST JSON {"order_id":2,"status":"paid"} without a signature or authentication.
+    expected_evidence: The endpoint returns success and SQLite shows order 2 as paid.
+    verification: HTTP request and database inspection.
+    database_reset: Reset before reproducing to restore order 2 to pending.
+    classification: Deliberate acceptance of unsigned payment notifications.
+
+  - id: LAB-011
+    category: "A09:2025 Security Logging and Alerting Failures"
+    endpoint: /login and /admin
+    method: [POST, GET]
+    prerequisites: Use a fresh instance/security.log or record its current contents.
+    reproduction:
+      - Submit an incorrect password to /login.
+      - Sign in as alice and request /admin to receive a denied response.
+      - Compare instance/security.log before and after; successful login events are logged for comparison.
+    expected_evidence: The failed login and denied admin page request create no corresponding security.log entries.
+    verification: HTTP requests and direct inspection of instance/security.log.
+    database_reset: Not required; clearing the log is optional for a clean comparison.
+    classification: Deliberate omission of failed authentication and denied-access events.
+
+  - id: LAB-012
+    category: "A10:2025 Mishandling of Exceptional Conditions"
+    endpoint: /checkout
+    method: POST
+    prerequisites: Log in and add a product to the cart.
+    reproduction:
+      - Submit payment_method=simulated_error and payment_reference=SIM-FAIL-001 at checkout.
+    expected_evidence: The completion page reports a deterministic payment error but the inserted order status is approved.
+    verification: HTTP form submission and database inspection.
+    database_reset: Reset after reproducing.
+    classification: Deliberate fail-open handling of a deterministic local simulator exception.

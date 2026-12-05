@@ -1,0 +1,31 @@
+{
+  "name": "@deepcheck/server",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "migrate": "tsx src/migrate.ts",
+    "test": "tsx --test src/*.test.ts ../../tests/*.test.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^8.3.0",
+    "cheerio": "^1.1.2",
+    "fastify": "^5.6.0",
+    "jose": "^6.2.17",
+    "openai": "^6.0.0",
+    "pg": "^8.16.3",
+    "playwright": "^1.56.0",
+    "sanitize-html": "^2.17.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "@types/pg": "^8.15.5",
+    "@types/sanitize-html": "^2.16.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}
