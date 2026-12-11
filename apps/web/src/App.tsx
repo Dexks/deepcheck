@@ -25,8 +25,13 @@ type Project = {
   hasOpenrouterApiKey?: boolean;
   openrouterProvider?: string;
   hasApiKey: boolean;
-  authMode?: "api_key" | "chatgpt" | "openrouter";
+  compatibleBaseUrl?: string;
+  compatibleApi?: "chat" | "responses";
+  hasCompatibleApiKey?: boolean;
+  hasCompatibleBaseUrl?: boolean;
+  authMode?: AuthMode;
 };
+type AuthMode = "api_key" | "chatgpt" | "openrouter" | "compatible";
 type Chat = {
   id: string;
   projectId: string;
@@ -667,7 +672,9 @@ export default function App() {
                       {project.authMode !== "chatgpt" &&
                         !(project.authMode === "openrouter"
                           ? project.hasOpenrouterApiKey
-                          : project.hasApiKey) && (
+                          : project.authMode === "compatible"
+                            ? project.hasCompatibleBaseUrl
+                            : project.hasApiKey) && (
                           <button
                             className="setup-hint"
                             onClick={() => setModal("settings")}
@@ -1239,10 +1246,40 @@ function Settings({
     [routerProvider, setRouterProvider] = useState(
       project.openrouterProvider || "",
     ),
+    [compatibleUrl, setCompatibleUrl] = useState(
+      project.compatibleBaseUrl || "",
+    ),
+    [compatibleKey, setCompatibleKey] = useState(""),
+    [compatibleApi, setCompatibleApi] = useState<"chat" | "responses">(
+      project.compatibleApi || "chat",
+    ),
+    [compatibleModels, setCompatibleModels] = useState<string[]>([]),
+    [compatibleStatus, setCompatibleStatus] = useState(""),
     [saving, setSaving] = useState(false);
-  const [authMode, setAuthMode] = useState<
-    "api_key" | "chatgpt" | "openrouter"
-  >(project.authMode || "api_key");
+  const [authMode, setAuthMode] = useState<AuthMode>(
+    project.authMode || "api_key",
+  );
+  const loadCompatibleModels = async () => {
+    setCompatibleStatus("Consultando modelos…");
+    try {
+      const list = await api<{ id: string }[]>("/compatible/models", "POST", {
+        projectId: project.id,
+        ...(compatibleUrl.trim() ? { baseUrl: compatibleUrl.trim() } : {}),
+        ...(compatibleKey ? { apiKey: compatibleKey } : {}),
+      });
+      setCompatibleModels(list.map((m) => m.id));
+      setCompatibleStatus(
+        list.length
+          ? `${list.length} modelo(s) encontrado(s).`
+          : "O servidor não listou modelos; informe o ID manualmente.",
+      );
+    } catch (e) {
+      setCompatibleModels([]);
+      setCompatibleStatus(
+        e instanceof Error ? e.message : "Não foi possível listar modelos.",
+      );
+    }
+  };
   const [connection, setConnection] = useState<{
     connected: boolean;
     email?: string;
@@ -1389,6 +1426,13 @@ function Settings({
             ...(authMode === "openrouter" && routerKey
               ? { openrouterApiKey: routerKey }
               : {}),
+            ...(authMode === "compatible"
+              ? {
+                  compatibleBaseUrl: compatibleUrl.trim(),
+                  compatibleApi,
+                  ...(compatibleKey ? { compatibleApiKey: compatibleKey } : {}),
+                }
+              : {}),
           });
           setSaving(false);
         }}
@@ -1419,16 +1463,51 @@ function Settings({
           <select
             value={authMode}
             onChange={(e) =>
-              setAuthMode(
-                e.target.value as "api_key" | "chatgpt" | "openrouter",
-              )
+              setAuthMode(e.target.value as AuthMode)
             }
           >
             <option value="api_key">Chave da API OpenAI</option>
             <option value="openrouter">Chave da API OpenRouter</option>
             <option value="chatgpt">Conta ChatGPT</option>
+            <option value="compatible">
+              API compatível com OpenAI (local ou externa)
+            </option>
           </select>
         </label>
+        {authMode === "compatible" && (
+          <>
+            <label>
+              URL base da API
+              <input
+                required={!project.hasCompatibleBaseUrl}
+                value={compatibleUrl}
+                placeholder="http://localhost:11434/v1"
+                onChange={(e) => setCompatibleUrl(e.target.value)}
+              />
+              <span className="field-hint">
+                Endereço que termina em /v1 de qualquer servidor compatível
+                (Ollama, LM Studio, llama.cpp, vLLM, LocalAI, provedores
+                externos). O servidor DeepCheck precisa alcançá-lo.
+              </span>
+            </label>
+            <label>
+              Protocolo
+              <select
+                value={compatibleApi}
+                onChange={(e) =>
+                  setCompatibleApi(e.target.value as "chat" | "responses")
+                }
+              >
+                <option value="chat">Chat Completions (/chat/completions)</option>
+                <option value="responses">Responses (/responses)</option>
+              </select>
+              <span className="field-hint">
+                Chat Completions funciona na maioria dos servidores. Use
+                Responses apenas se o servidor implementar esse endpoint.
+              </span>
+            </label>
+          </>
+        )}
         {authMode === "chatgpt" && (
           <section
             className="chatgpt-connection"
@@ -1512,7 +1591,11 @@ function Settings({
         )}
         <div className="form-grid">
           <label>
-            {authMode === "openrouter" ? "Modelo OpenRouter" : "Modelo OpenAI"}
+            {authMode === "openrouter"
+              ? "Modelo OpenRouter"
+              : authMode === "compatible"
+                ? "Modelo"
+                : "Modelo OpenAI"}
             {authMode === "chatgpt" ? (
               <>
                 <select
@@ -1546,40 +1629,80 @@ function Settings({
                 </button>
               </>
             ) : (
-              <input
-                required
-                value={model}
-                placeholder={
-                  authMode === "openrouter"
-                    ? "provedor/modelo (ex.: openai/gpt-4.1)"
-                    : "ID do modelo OpenAI"
-                }
-                onChange={(e) => setModel(e.target.value)}
-              />
+              <>
+                <input
+                  required
+                  value={model}
+                  list={
+                    authMode === "compatible" ? "compatible-models" : undefined
+                  }
+                  placeholder={
+                    authMode === "openrouter"
+                      ? "provedor/modelo (ex.: openai/gpt-4.1)"
+                      : authMode === "compatible"
+                        ? "ID do modelo no servidor"
+                        : "ID do modelo OpenAI"
+                  }
+                  onChange={(e) => setModel(e.target.value)}
+                />
+                {authMode === "compatible" && (
+                  <>
+                    <datalist id="compatible-models">
+                      {compatibleModels.map((id) => (
+                        <option key={id} value={id} />
+                      ))}
+                    </datalist>
+                    <button
+                      type="button"
+                      className="quiet-button refresh-models"
+                      onClick={() => void loadCompatibleModels()}
+                    >
+                      ↻ Listar modelos do servidor
+                    </button>
+                    {compatibleStatus && (
+                      <span className="field-hint">{compatibleStatus}</span>
+                    )}
+                  </>
+                )}
+              </>
             )}
           </label>
           {authMode !== "chatgpt" && (
             <label>
               {authMode === "openrouter"
                 ? "Credencial OpenRouter"
-                : "Credencial OpenAI"}
+                : authMode === "compatible"
+                  ? "Chave da API (opcional)"
+                  : "Credencial OpenAI"}
               <input
                 type="password"
                 autoComplete="off"
-                value={authMode === "openrouter" ? routerKey : key}
+                value={
+                  authMode === "openrouter"
+                    ? routerKey
+                    : authMode === "compatible"
+                      ? compatibleKey
+                      : key
+                }
                 placeholder={
                   (
                     authMode === "openrouter"
                       ? project.hasOpenrouterApiKey
-                      : project.hasApiKey
+                      : authMode === "compatible"
+                        ? project.hasCompatibleApiKey
+                        : project.hasApiKey
                   )
                     ? "Configurada · deixe vazio para manter"
-                    : "Cole sua chave de API"
+                    : authMode === "compatible"
+                      ? "Vazio se o servidor não exigir chave"
+                      : "Cole sua chave de API"
                 }
                 onChange={(e) =>
                   authMode === "openrouter"
                     ? setRouterKey(e.target.value)
-                    : setKey(e.target.value)
+                    : authMode === "compatible"
+                      ? setCompatibleKey(e.target.value)
+                      : setKey(e.target.value)
                 }
               />
             </label>

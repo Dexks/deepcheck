@@ -87,7 +87,7 @@ export async function createApp() {
   });
   const pid = (req: any) => z.string().uuid().parse(req.params.id);
   const publicProject = (p: any) => {
-    const { apiKey, openrouterApiKey, ...rest } = p;
+    const { apiKey, openrouterApiKey, compatibleApiKey, ...rest } = p;
     return {
       ...rest,
       authMode: p.authMode || "api_key",
@@ -95,8 +95,20 @@ export async function createApp() {
       hasOpenrouterApiKey: !!(
         openrouterApiKey || process.env.OPENROUTER_API_KEY
       ),
+      hasCompatibleApiKey: !!(
+        compatibleApiKey || process.env.OPENAI_COMPATIBLE_API_KEY
+      ),
+      hasCompatibleBaseUrl: !!(
+        p.compatibleBaseUrl || process.env.OPENAI_COMPATIBLE_BASE_URL
+      ),
     };
   };
+  const httpUrl = z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^https?:\/\/[^\s]+$/i.test(v), {
+      message: "Use uma URL http(s)://",
+    });
   const projectSchema = z.object({
     name: z.string().min(1),
     urls: z.array(z.string()).default([]),
@@ -117,7 +129,68 @@ export async function createApp() {
     apiKey: z.string().optional(),
     openrouterApiKey: z.string().optional(),
     openrouterProvider: z.string().trim().optional(),
-    authMode: z.enum(["api_key", "chatgpt", "openrouter"]).default("api_key"),
+    compatibleBaseUrl: httpUrl.optional(),
+    compatibleApiKey: z.string().optional(),
+    compatibleApi: z.enum(["chat", "responses"]).optional(),
+    authMode: z
+      .enum(["api_key", "chatgpt", "openrouter", "compatible"])
+      .default("api_key"),
+  });
+  // Lists models from an OpenAI-compatible server (GET {baseUrl}/models).
+  app.post("/api/compatible/models", async (req, reply) => {
+    const body = z
+      .object({
+        baseUrl: httpUrl.optional(),
+        apiKey: z.string().optional(),
+        projectId: z.string().uuid().optional(),
+      })
+      .parse(req.body || {});
+    const saved = body.projectId ? await project(body.projectId) : undefined;
+    const baseUrl = (
+      body.baseUrl ||
+      saved?.compatibleBaseUrl ||
+      process.env.OPENAI_COMPATIBLE_BASE_URL ||
+      ""
+    ).replace(/\/+$/, "");
+    if (!baseUrl)
+      return reply.code(400).send({ error: "Informe a URL base da API." });
+    // A saved key only goes to the URL it was saved with: typing a new URL in
+    // the form must not send the stored credential to that new host.
+    const savedUrl = (
+      saved?.compatibleBaseUrl ||
+      process.env.OPENAI_COMPATIBLE_BASE_URL ||
+      ""
+    ).replace(/\/+$/, "");
+    const key =
+      body.apiKey ||
+      (baseUrl === savedUrl
+        ? saved?.compatibleApiKey || process.env.OPENAI_COMPATIBLE_API_KEY
+        : undefined);
+    let response: Response;
+    try {
+      response = await fetch(baseUrl + "/models", {
+        headers: key ? { Authorization: `Bearer ${key}` } : {},
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      return reply
+        .code(502)
+        .send({ error: `Sem resposta de ${baseUrl}/models.` });
+    }
+    if (!response.ok)
+      return reply.code(502).send({
+        error: `A API respondeu HTTP ${response.status} em /models.`,
+      });
+    const data: any = await response.json().catch(() => null);
+    const list = Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data?.models)
+        ? data.models
+        : [];
+    return list
+      .map((m: any) => (typeof m === "string" ? m : m?.id || m?.name))
+      .filter((id: unknown) => typeof id === "string" && id)
+      .map((id: string) => ({ id, name: id }));
   });
   app.get("/api/projects", async () =>
     (

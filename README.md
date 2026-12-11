@@ -3,7 +3,7 @@
 Aplicação local que usa um agente de IA para investigar a segurança de aplicações web. Você conversa com o agente em um chat; ele mapeia o alvo, testa hipóteses, registra achados com evidências e gera um relatório HTML.
 
 > [!WARNING]
-> **Uso responsável.** O DeepCheck é um projeto acadêmico (Trabalho de Conclusão de Curso) para fins educacionais e de pesquisa. Use-o **somente** em sistemas que são seus ou que você tem autorização explícita e por escrito para testar. O agente age de forma autônoma: envia requisições, preenche formulários e executa código sem pedir confirmação a cada passo, e isso pode alterar ou apagar dados do alvo. Testar sistemas de terceiros sem autorização é crime no Brasil (Lei 12.737/2012) e em muitos outros países. Os autores não se responsabilizam pelo uso indevido da ferramenta nem por danos causados por ela. Os laboratórios incluídos (`apps/lab` e `cornercart`) são vulneráveis de propósito: execute-os apenas na sua máquina e nunca os exponha na rede.
+> **Uso responsável.** O DeepCheck é um projeto acadêmico (Trabalho de Conclusão de Curso) para fins educacionais e de pesquisa. Use-o **somente** em sistemas que são seus ou que você tem autorização explícita e por escrito para testar. O agente age de forma autônoma: envia requisições, preenche formulários e executa código sem pedir confirmação a cada passo, e isso pode alterar ou apagar dados do alvo. Testar sistemas de terceiros sem autorização é crime no Brasil (Lei 12.737/2012) e em muitos outros países. Os autores não se responsabilizam pelo uso indevido da ferramenta nem por danos causados por ela. Os laboratórios incluídos (`apps/lab`, `minilab-xss` e `cornercart`) são vulneráveis de propósito: execute-os apenas na sua máquina e nunca os exponha na rede.
 
 ## Funcionalidades
 
@@ -12,7 +12,7 @@ Aplicação local que usa um agente de IA para investigar a segurança de aplica
 - **Escopo controlado:** HTTP, crawler e navegador só acessam as URLs que você cadastrou no projeto.
 - **Achados e evidências** registrados por projeto e editáveis na interface.
 - **Relatório HTML** com estrutura padronizada, pronto para imprimir em PDF.
-- **Três formas de acesso ao modelo:** chave da API OpenAI, conta ChatGPT (Plus/Pro) ou chave da OpenRouter.
+- **Quatro formas de acesso ao modelo:** chave da API OpenAI, conta ChatGPT (Plus/Pro), chave da OpenRouter ou qualquer API compatível com OpenAI (modelos locais ou externos).
 
 **Tecnologias:** React + Vite, Fastify (Node.js/TypeScript), PostgreSQL, Playwright e Docker.
 
@@ -67,16 +67,18 @@ O prompt global de cada projeto começa com o conteúdo de `prompts/system.txt` 
 | **Chave da API OpenAI** | Informe a chave nas configurações do projeto ou em `OPENAI_API_KEY` no `.env`. |
 | **Conta ChatGPT** | Clique em **Continue with ChatGPT**, autorize no navegador e escolha um modelo da sua conta. Usa o OAuth oficial da OpenAI e consome o seu plano. |
 | **OpenRouter** | Informe a chave (ou `OPENROUTER_API_KEY`) e o ID do modelo no formato `provedor/modelo`. Escolha um modelo com suporte a ferramentas. Opcionalmente, fixe um provedor. |
+| **API compatível com OpenAI** | Informe a URL base terminada em `/v1` (ex.: `http://localhost:11434/v1` para Ollama, `http://localhost:1234/v1` para LM Studio, `http://localhost:8080/v1` para llama.cpp/vLLM) ou use `OPENAI_COMPATIBLE_BASE_URL`. A chave é opcional (`OPENAI_COMPATIBLE_API_KEY`). Use **Listar modelos do servidor** para preencher o ID. O protocolo padrão é Chat Completions; escolha Responses só se o servidor o implementar. O modelo precisa suportar chamadas de ferramentas e ter janela de contexto grande (32k tokens ou mais): o prompt do agente com as ferramentas já ocupa vários milhares. No Ollama, aumente o padrão com `OLLAMA_CONTEXT_LENGTH=32768`, senão o histórico é cortado sem aviso. |
 
 Nas configurações também dá para definir o **esforço de raciocínio** (`low`, `medium`, `high` etc.). Nem todo modelo aceita todos os níveis.
 
 ## Laboratórios de teste
 
-O repositório inclui dois alvos vulneráveis de propósito para testar o DeepCheck com segurança:
+O repositório inclui três alvos vulneráveis de propósito para testar o DeepCheck com segurança:
 
 | Laboratório | Como iniciar | Endereço |
 |---|---|---|
 | **Lab simples** (casos vulneráveis e controles seguros) | `pnpm lab` | http://127.0.0.1:4010 |
+| **[Mini-lab XSS](minilab-xss/README.md)** (uma página de busca, versão vulnerável e corrigida; também dá para testar à mão no navegador) | `python minilab-xss/servir.py` | http://127.0.0.1:8001 (vulnerável) e http://127.0.0.1:8002 (corrigida) |
 | **[CornerCart](cornercart/README.md)** (loja fictícia com 12 cenários OWASP Top 10) | `powershell -ExecutionPolicy Bypass -File .\cornercart\setup.ps1 -Start` ou `bash cornercart/setup.sh --start` | http://127.0.0.1:5000 |
 
 Cadastre o endereço do laboratório nas URLs permitidas do projeto.
