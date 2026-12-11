@@ -1,0 +1,2 @@
+# O hash da CSP em corrigida.html vale para o script com quebras de linha LF.
+*.html text eol=lf
